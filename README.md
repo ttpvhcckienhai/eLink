@@ -1,70 +1,63 @@
-# eLink 1.1 - Quản lý liên kết nội bộ
+# Lưu ý bản 1.7.1
 
-Next.js 16, React 19, Node.js 22, Vercel Functions và Private Blob. Không cần database riêng. Giao diện tiếng Việt, emerald, responsive. Mã nguồn JavaScript ES modules.
+Đăng nhập bằng tài khoản và mật khẩu, không cần Authenticator. Khi nâng cấp, giữ nguyên DATA_KEY, INDEX_KEY, ADMIN_PASSWORD_HASH; biến ADMIN_TOTP_SECRET có thể bỏ sau khi triển khai. Không chạy lại setup nếu đã có dữ liệu. Cần giới hạn tần suất đăng nhập qua Vercel Firewall.
 
-## Chạy thử trên Windows
+# eLink v1.7.0 - Quản lý liên kết nội bộ
 
-Cài Node.js 22 LTS hoặc mới hơn. Mở PowerShell tại thư mục dự án:
+**Cấu hình riêng theo Provider v1.7:** xem [hướng dẫn từng Provider và chuyển đổi .env](docs/CAU-HINH-ENV.md). Bốn mẫu riêng trong config/env/. Cấu hình v1.6 vẫn được hỗ trợ; không bắt buộc đổi ngay khi nâng cấp.
 
-```powershell
-npm install
-npm run setup
-npm test
-npm run dev
-```
+Next.js 16, React 19, Node.js >=22, Biome 2.3.10. Một mã nguồn, một nhà cung cấp lưu trữ hoạt động. Không hybrid, không fallback, không tự động đồng bộ. Vercel Blob vẫn dùng nguyên các đường dẫn mã hóa trước đây. Firebase và Supabase lưu bản ghi nhị phân mã hóa, chưa chuyển sang schema nghiệp vụ quan hệ hay bộ đếm nguyên tử.
 
-Truy cập http://localhost:3000/admin. Lệnh setup tạo `.env.local` một lần và in mật khẩu ngẫu nhiên của `admin` cùng khóa TOTP Base32. Thêm khóa vào ứng dụng xác thực (SHA1, 6 chữ số, 30 giây), lưu mật khẩu/khóa an toàn. Không chạy lại để thay khóa dữ liệu đang sử dụng. Local dùng file mã hóa trong `.local-data`, không dùng dữ liệu thật khi thử.
+## Nâng cấp từ v1.0-v1.6 (Windows/PowerShell)
 
-## Triển khai Vercel
+1. Sao lưu source, dữ liệu và khóa ở nơi an toàn. Giải nén nội dung thư mục eLink-v1.7 đè lên thư mục dự án cũ, không chép đè `.env.local` hoặc các biến trên Vercel. Giữ nguyên DATA_KEY, INDEX_KEY, ADMIN_PASSWORD_HASH. Không chạy lại setup.
+2. Chạy `npm run clean:legacy` để xem file không còn sử dụng. Sau đó `npm run clean:legacy:apply` để chuyển file nhận diện được vào `.upgrade-trash/`. Nếu file đã được Biome format hoặc sửa riêng, mặc định công cụ bỏ qua và báo modified. Kiểm tra file trước, rồi dùng `npm run clean:legacy:apply -- --include-modified` nếu muốn cách ly cả phiên bản đã sửa. Có thể khôi phục bằng cách chép file từ thư mục cách ly về vị trí cũ. Không tự xóa thư mục cách ly. Công cụ chỉ xử lý manifest cố định, hiện là lib/storage.mjs; không xóa node_modules, lockfile, .git, .env, dữ liệu local hay source tùy chỉnh. Chạy trước npm install cũng được.
+3. `npm install`, `npm run fix`, `npm test`, `npm run build`. Kiểm tra lại Biome và các chẩn đoán không thể tự sửa bằng `npm run check`. Commit cả thay đổi xóa file và lockfile. Không commit secrets hoặc file xuất dữ liệu.
+4. Nếu tiếp tục Blob, giữ STORAGE_DRIVER=blob. Không cần chuyển đổi dữ liệu. Không hạ cấp v1.3 sau khi đã ghi định dạng nhị phân v3.
 
-1. Tạo private Git repository, đưa source lên (không đưa `.env.local` hoặc `.local-data`). Import repository vào Vercel, framework Next.js, Node.js 22.
-2. Tạo **Private Blob Store** trong Storage và kết nối vào project. Dùng thông tin xác thực Vercel cấp, ví dụ `BLOB_READ_WRITE_TOKEN`. Không chọn Public Blob.
-3. Khai báo biến môi trường production từ cấu hình tạo ở bước setup, nhưng dùng bộ khóa riêng cho production. `APP_ORIGIN=https://TEN-MIEN-THAT` (không có dấu `/` cuối); `STORAGE_DRIVER=blob`; `DATA_KEY`, `INDEX_KEY`, `ADMIN_PASSWORD_HASH`, `ADMIN_TOTP_SECRET`, `ALLOWED_DOMAINS`. Không dùng tiền tố NEXT_PUBLIC_. Preview phải dùng store và khóa riêng hoặc không cấp credentials.
-4. Deploy; vào `/admin`, tạo liên kết thử, kiểm tra QR, đổi URL, tắt liên kết, thử mở với trình duyệt chưa đăng nhập. Kiểm tra `npm run build` trước khi deploy. Không chuyển dữ liệu local bằng cách đổi driver; tạo lại liên kết trên production.
-5. Cấu hình Firewall trước khi công khai: rate limit `/api/login` và `/api/resolve` theo IP (ví dụ 5 yêu cầu/phút/IP cho đăng nhập và 10/phút/IP cho resolve, điều chỉnh theo NAT cơ quan). Chặn truy cập ngoài IP cơ quan nếu dùng IP tĩnh. Bật MFA tài khoản Vercel. Nếu gói hiện tại không có tính năng WAF cần thiết, không mở hệ thống ra Internet khi chưa có phương án chống dò mật khẩu. Bảo vệ preview deployments. Kiểm tra tính phù hợp của gói dịch vụ đối với cơ quan.
+## Khởi tạo mới
 
-## Tính năng
+`npm install`, `npm run setup`, `npm run dev` (chỉ setup lần đầu, tạo .env.local không ghi đè). Admin đăng nhập bằng tên tài khoản và mật khẩu ngẫu nhiên. Trang quản trị /admin. Local dùng phát triển, không dùng trên Vercel/production. .env.example là mẫu tham khảo, không phải secrets.
 
-- Shortlink tùy chỉnh hoặc mã ngẫu nhiên 72 bit; 302; không cache chuyển hướng thành công.
-- Công khai, không niêm yết, mật khẩu, nội bộ (mọi tài khoản đang hoạt động). Không niêm yết không phải cơ chế xác thực; editor có thể xem link mình sở hữu, viewer thấy danh mục internal, admin quản lý tất cả.
-- Tạo/sửa/xóa (admin), tắt/bật, hết hạn, phân nhóm, tìm kiếm, QR PNG.
-- Admin bootstrap từ biến môi trường bắt buộc TOTP; tài khoản editor/viewer do admin tạo. Mật khẩu scrypt, session token ngẫu nhiên 256 bit, cookie HttpOnly/SameSite=Strict/Secure trên HTTPS, hết hạn 8 giờ; đổi quyền/mật khẩu hoặc khóa tài khoản làm mất hiệu lực session cũ.
-- Mỗi bản ghi mã hóa AES-256-GCM với IV ngẫu nhiên, AAD theo pathname, tên file HMAC-SHA256. Private Blob đọc từ server, không trả credentials cho client. URL HTTPS theo allowlist, không tự fetch URL đích. Kiểm tra Origin với mọi API ghi.
-- Nhật ký thao tác thành công; bản sao lưu mã hóa trong cùng store; khôi phục liên kết còn thiếu, không ghi đè, không khôi phục tài khoản tự động.
+## Chọn nhà cung cấp
 
-## Giới hạn / vận hành an toàn
+Mẫu mới dùng STORAGE_CONFIG_STYLE=provider để chỉ đọc nhóm biến riêng đang hoạt động. Nếu không đặt biến này, auto giữ ưu tiên v1.6 khi có biến kết nối gộp; xem tài liệu cấu hình trước khi đổi. Không phải chuyển dữ liệu nếu chỉ đổi tên biến mà vẫn kết nối cùng kho.
 
-- Không lưu thông tin công dân, URL chứa token hoặc bí mật nhà nước. Shortlink không thay thế xác thực của tài nguyên đích. Allowlist không kiểm soát chuyển hướng tiếp theo tại website đích.
-- WAF/rate limit và IP allowlist là cấu hình Vercel thủ công, không được thực thi trong source. TOTP chưa chống replay trong cùng cửa sổ thời gian; chỉ admin bootstrap có MFA. CSP dùng unsafe-inline để tương thích Next.js, cần harden nonce khi vận hành chính thức. Không phải sản phẩm đã kiểm định an toàn thông tin.
-- Blob không có transaction nhiều bản ghi; cập nhật đồng thời có thể mất thay đổi (last write wins), nhật ký có thể không ghi được sau khi dữ liệu đã thay đổi. Phù hợp ít người quản trị; tránh thao tác đồng thời cùng bản ghi. Bản sao lưu không phải snapshot nhất quán trong lúc đang ghi. Không có cơ chế rotation khóa tự động; giữ bản sao khóa ngoại tuyến và lập quy trình di chuyển trước khi đổi khóa. INDEX_KEY khác DATA_KEY.
-- File session hết hạn, nhật ký và backups tích lũy; quản trị viên cần có chính sách dọn dẹp và sao lưu độc lập khỏi Vercel. Không có thống kê lượt bấm, CSV, nhập hàng loạt, API key, ACL từng link hoặc sao lưu tải xuống trong bản này. Restore chỉ bổ sung link thiếu, có thể hoàn thành một phần nếu lỗi giữa chừng. Không có chống ghi đè bản ghi khi hai editor sửa đồng thời. Không có SSO.
-- Không ghi log URL đích trong mã nguồn; vẫn cần xem xét log tầng nền tảng và tránh đưa dữ liệu nhạy cảm vào slug. Dữ liệu và khóa cùng thuộc tài khoản Vercel, cần bảo vệ tài khoản này.
-- Quota và chi phí phụ thuộc gói Vercel; danh mục đọc từng blob, nên giới hạn vài trăm liên kết, không dùng với tải lớn. Hobby dành cho mục đích cá nhân phi thương mại theo điều khoản Vercel; xác minh trước khi dùng cho cơ quan.
+Chọn duy nhất STORAGE_DRIVER=local|blob|firebase|supabase trong .env.local hoặc Vercel Settings > Environment Variables, rồi khởi động/redeploy. Các biến provider khác không được khởi tạo hoặc kiểm tra. Không đổi provider khi chưa chuyển dữ liệu; không tự fallback. Giữ APP_ORIGIN đúng origin HTTPS (không slash cuối), các khóa bảo mật như cũ. STORAGE_NAMESPACE (mặc định elink) chỉ dùng cho Firebase/Supabase; local dùng LOCAL_DATA_DIR, Blob giữ nguyên pathname cũ để tương thích. Không đổi namespace khi đang dùng dữ liệu.
 
-## Kiểm thử
+### Vercel Private Blob
 
-`npm test` dùng Node.js test runner, không cần npm install, tạo thư mục tạm và xóa sau khi chạy. Kiểm tra mã hóa, xác thực, vai trò, CRUD, URL allowlist, mật khẩu link, hết hạn, backup/restore và logout. Môi trường tạo source không truy cập được npm Registry; chưa xác nhận build Next.js, trình duyệt hoặc Blob production. Cần chạy các kiểm tra trên tại môi trường có Internet trước khi vận hành.
+STORAGE_DRIVER=blob. Tạo hoặc kết nối private store. Dùng BLOB_READ_WRITE_TOKEN (token) hoặc BLOB_STORE_ID cùng OIDC được Vercel cấp; BLOB_AUTH_MODE có thể bỏ trống để tự nhận diện. Khi chạy CLI ngoài Vercel, cần token hoặc credentials OIDC hợp lệ. Không dùng store public. Không tạo lại kho khi nâng cấp.
 
-## Tài liệu
+### Firebase Cloud Firestore
 
-- https://vercel.com/docs/vercel-blob/private-storage
-- https://vercel.com/docs/vercel-firewall
-- https://vercel.com/docs/environment-variables
+STORAGE_DRIVER=firebase, FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY từ service account; FIREBASE_DATABASE_ID=(default) hoặc ID database đã tạo. Nhập private key với newline thực hoặc chuỗi \\n. Không dùng Firebase Web API Key thay cho service account. Tạo Cloud Firestore ở chế độ Native, cấp quyền IAM tối thiểu phù hợp cho backend (ví dụ Cloud Datastore User). Không đưa service account xuống frontend. Chỉ sử dụng dự án/database riêng cho eLink nếu áp dụng toàn bộ rules mẫu: database/firebase/firestore.rules từ chối mọi client trực tiếp, không ảnh hưởng Firebase Admin SDK vốn dùng IAM. Không ghi đè rules của ứng dụng khác. Collections được tạo khi ghi; ID chứa namespace và nhóm. Firestore giới hạn 1 MiB/document; adapter từ chối payload trên 900 KiB để chừa overhead. Bản sao lưu lớn không thể lưu dạng một document; dùng db:export hoặc provider khác, chưa hỗ trợ chia nhỏ backup. File indexes mẫu không cần deploy để dùng truy vấn hiện tại; cân nhắc miễn index cho payload/revision trên các collection eLink để giảm chi phí. Không thay đổi index của ứng dụng khác.
 
-## Cập nhật 1.1 - Biome và tên miền
+### Supabase PostgreSQL
 
-Giữ nguyên DATA_KEY, INDEX_KEY, thông tin admin và Blob hiện có khi nâng cấp. Đặt `ALLOWED_DOMAINS=*` trên Vercel để cho phép mọi HTTPS URL hợp lệ (không có username/password hoặc cổng tùy chỉnh). Cấu hình whitelist cũ vẫn hoạt động. Nếu biến không được khai báo, mặc định vẫn là gov.vn. HTTPS không đảm bảo đích đáng tin cậy; chỉ cấp quyền tạo link cho người có thẩm quyền.
+STORAGE_DRIVER=supabase, SUPABASE_URL=https://<project-ref>.supabase.co, SUPABASE_SECRET_KEY=sb_secret_... (hoặc service_role JWT legacy). Chạy database/supabase/schema.sql một lần trong SQL Editor trên dự án đích, bật Data API cho public schema. SQL tạo bảng elink_records (namespace,path,payload BYTEA,revision), khóa chính, RLS, không cấp quyền anon/authenticated, chỉ service_role. Không cung cấp khóa này cho trình duyệt. REST adapter dùng apikey và chỉ thêm Bearer cho legacy JWT. Không yêu cầu thêm SDK Supabase. Không dùng publishable/anon key. Dữ liệu vẫn là khối nhị phân mã hóa để tương thích tất cả chức năng, chưa lập index theo thuộc tính nghiệp vụ.
 
-Biome 2.3.10 được pin chính xác, dùng recommended lint rules, organize imports, 2 spaces, double quotes, semicolon, LF, line width 100. VS Code dùng extension Biome.
+## Kiểm tra và di chuyển dữ liệu (ngoại tuyến, không đồng bộ)
+
+- `npm run doctor` hoặc `npm run db:info`: kiểm tra cấu hình và quyền đọc danh sách nhóm, hiển thị số bản ghi. Không ghi thử và không xác nhận quyền ghi. Các khóa không được in. Trong giao diện Tối ưu lưu trữ có nút xem provider hiện tại, không polling.
+- Tạo hai file cấu hình riêng `.env.source` và `.env.target` (không commit). Giữ cùng DATA_KEY và INDEX_KEY, thông tin admin, cấu hình URL; khác STORAGE_DRIVER và thông tin provider. Node ưu tiên biến đã có trong process; tránh export env mâu thuẫn trước khi chạy CLI.
+- Tạm dừng tất cả thao tác ghi ở source/target, kể cả phiên đăng nhập mới, thống kê lượt mở, Cron, tối ưu và ứng dụng cũ. Tạo schema/rules ở đích trước. Đích nên rỗng. Không tự xóa source.
 
 ```powershell
-npm install
-npm run check:fix
-npm run check
-npm test
-npm run build
+npm run db:export -- --env=.env.source --file=backup.elink-export
+npm run db:import -- --env=.env.target --file=backup.elink-export
+npm run db:import -- --env=.env.target --file=backup.elink-export --apply
+npm run db:verify -- --env=.env.target --file=backup.elink-export
 ```
 
-Các script: `lint` kiểm tra lint; `format` định dạng và ghi file; `format:check` kiểm tra định dạng; `check` kiểm tra tổng hợp; `check:fix` áp dụng sửa an toàn; `ci` kiểm tra không ghi file; `verify` chạy CI + test + build. Không dùng --unsafe tự động.
+Xuất toàn bộ nhóm nghiệp vụ (liên kết, tài khoản, nhật ký, thống kê, gói nén, backup), ngoại trừ phiên đăng nhập để yêu cầu đăng nhập lại. Không mang admin bootstrap secrets; cần cấu hình ngoài gói. Gói trung gian JSON minify gồm payload nhị phân mã hóa Base64 và HMAC; không giải mã thành dữ liệu rõ trên đĩa. Giới hạn 128 MiB mỗi gói, công cụ giữ gói trong RAM. Không ghi đè file export. Preview kiểm tra xung đột; apply chỉ tạo bản ghi chưa tồn tại, không ghi đè, kiểm tra lại bytes. Nếu gián đoạn chạy lại với cùng gói; nếu xung đột dừng để xử lý thủ công. Verify đối chiếu bản ghi thiếu/thừa và byte trùng khớp (không gồm sessions). Sau khi thành công mới đổi STORAGE_DRIVER trên Vercel và redeploy. Đăng nhập kiểm tra, thử shortlink, thống kê và tạo/sửa/xóa một link thử trước mở lại hệ thống. Không có chuyển đổi nóng hoặc tự rollback. Giữ source offline để phục hồi nếu cần. Không chuyển ngược sau phát sinh dữ liệu mới mà chưa xuất/nhập và đối soát.
 
-Do môi trường bàn giao không truy cập được npm Registry, chưa chạy được Biome thật hoặc sinh package-lock.json. Mã nguồn kế thừa chưa được xác nhận sạch lint/format; hãy chạy check:fix, sửa các chẩn đoán còn lại rồi commit package-lock.json sinh ra bởi npm install. Không cấu hình chặn build production bằng Biome khi chưa xử lý hết các chẩn đoán.
+## Chức năng và giới hạn
+
+Duy trì giao diện tiếng Việt, Shortlink 4-6 ký tự (mặc định 5, giữ nguyên slug cũ), QR, phân quyền, mật khẩu link, phiên đăng nhập, bảng tổng quan, cache theo phiên, không polling, sao lưu/khôi phục liên kết còn thiếu, GZIP level 6, JSON minify, AES-256-GCM, HMAC-SHA256 và định dạng nhị phân v3 (đọc v1/v2). Bảo trì nén, gộp nhật ký/thống kê, chính sách lưu giữ và Cron tùy chọn. Tất cả provider hiện dùng cùng model bản ghi mã hóa; chưa có truy vấn nghiệp vụ SQL, pagination server, bộ đếm nguyên tử hay ACL từng link. Danh sách có thể đọc nhiều bản ghi, chú ý hạn mức. ANALYTICS_SAMPLE_PERCENT=0 mặc định, 10 để lấy mẫu, 100 để ghi mọi lượt mở hợp lệ. Thống kê không lưu IP/thiết bị; không phải số người dùng duy nhất. Giữ KEEP_BACKUPS=10, KEEP_VISIT_DAYS=30; AUTO_MAINTENANCE=0 mặc định. Cron /api/maintenance-cron cần CRON_SECRET >=32 ký tự và cấu hình lịch Vercel riêng; chưa tự kích hoạt. Bảo trì/di chuyển nên chạy khi không có ghi đồng thời. CAS cho thao tác bảo trì remote, không có transaction đa bản ghi giữa nghiệp vụ và audit. CRUD chỉnh sửa vẫn last-write-wins. Local không đảm bảo CAS liên tiến trình. Không tự động xoay khóa.
+
+Bảo vệ Vercel account, IAM, Supabase và Firebase secrets, cấu hình WAF/rate limit cho login/resolve, HTTPS, hạn chế quyền quản trị. Đăng nhập chỉ bằng mật khẩu; bắt buộc cấu hình giới hạn tần suất đăng nhập trước khi vận hành công khai. Shortlink không bảo vệ tài nguyên đích. Không lưu dữ liệu công dân, token, tài liệu bí mật; kiểm tra điều kiện gói dịch vụ, chính sách cơ quan và an toàn thông tin trước khi vận hành. Không có tuyên bố đã kiểm định bảo mật.
+
+## Kiểm thử và Biome
+
+`npm test` dùng Node.js test runner, gồm hồi quy local, adapter Supabase REST giả lập, chuyển dữ liệu và cleanup. `npm run fix`, `npm run fix:all` (commit trước khi chạy unsafe), `npm run check`, `npm run verify`. Chưa kiểm thử thực tế Firebase/Supabase/Blob remote, chưa build Next.js và chạy Biome CLI trong môi trường bàn giao; cần xác nhận trên môi trường có dependencies và credentials. Chưa sinh package-lock.json; commit lockfile sau npm install. Không tự động bật lịch Cron.

@@ -4,3 +4,8 @@ node_modules/
 .env*
 !.env.example
 .local-data/
+
+.upgrade-trash/
+*.elink-export
+.env.*
+!.env.example

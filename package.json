@@ -1,6 +1,6 @@
 {
   "name": "elink-internal",
-  "version": "1.1.0",
+  "version": "1.7.1",
   "private": true,
   "type": "module",
   "engines": {
@@ -18,14 +18,28 @@
     "check": "biome check .",
     "check:fix": "biome check --write .",
     "ci": "biome ci .",
-    "verify": "npm run ci && npm test && npm run build"
+    "verify": "npm run ci && npm test && npm run build",
+    "fix": "biome check --write .",
+    "fix:all": "biome check --write --unsafe .",
+    "doctor": "node scripts/data.mjs doctor",
+    "db:info": "node scripts/data.mjs info",
+    "db:export": "node scripts/data.mjs export",
+    "db:import": "node scripts/data.mjs import",
+    "db:verify": "node scripts/data.mjs verify",
+    "clean:legacy": "node scripts/cleanup.mjs",
+    "clean:legacy:apply": "node scripts/cleanup.mjs --apply",
+    "env:check": "node scripts/env.mjs check",
+    "env:validate": "node scripts/env.mjs check",
+    "env:migrate": "node scripts/env.mjs migrate",
+    "env:migrate:apply": "node scripts/env.mjs migrate --apply"
   },
   "dependencies": {
     "next": "^16.0.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "@vercel/blob": "^2.0.0",
-    "qrcode": "^1.5.4"
+    "@vercel/blob": "^2.3.0",
+    "qrcode": "^1.5.4",
+    "firebase-admin": "13.6.0"
   },
   "devDependencies": {
     "@biomejs/biome": "2.3.10"

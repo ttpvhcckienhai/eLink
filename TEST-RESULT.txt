@@ -1,35 +1,105 @@
 
-> elink-internal@1.1.0 test
+> elink-internal@1.7.1 test
 > node --test tests/*.test.mjs
 
 TAP version 13
 # Subtest: crypto, password, domain and slug
 ok 1 - crypto, password, domain and slug
   ---
-  duration_ms: 91.599745
+  duration_ms: 109.350306
   type: 'test'
   ...
 # Subtest: login, CRUD, roles, password, expiry, backup, logout
 ok 2 - login, CRUD, roles, password, expiry, backup, logout
   ---
-  duration_ms: 687.540319
+  duration_ms: 723.439419
   type: 'test'
   ...
 # Subtest: wildcard HTTPS and strict allowlist regression
 ok 3 - wildcard HTTPS and strict allowlist regression
   ---
-  duration_ms: 0.433558
+  duration_ms: 0.48293
   type: 'test'
   ...
-1..3
-# tests 3
+# Subtest: thống kê chỉ ghi nhận chuyển hướng được phép, giới hạn theo quyền
+ok 4 - thống kê chỉ ghi nhận chuyển hướng được phép, giới hạn theo quyền
+  ---
+  duration_ms: 20.022274
+  type: 'test'
+  ...
+# Subtest: nén trước mã hóa, tương thích v1, bảo trì theo lô và phân quyền
+ok 5 - nén trước mã hóa, tương thích v1, bảo trì theo lô và phân quyền
+  ---
+  duration_ms: 19.564501
+  type: 'test'
+  ...
+# V2 bytes: 182 V3 bytes: 101
+# Subtest: mã ngắn 4-6 ký tự, tổng quan và chống trùng
+ok 6 - mã ngắn 4-6 ký tự, tổng quan và chống trùng
+  ---
+  duration_ms: 7.55873
+  type: 'test'
+  ...
+# Subtest: v3 nhị phân, đọc v2, kiểm tra xác thực và dung lượng
+ok 7 - v3 nhị phân, đọc v2, kiểm tra xác thực và dung lượng
+  ---
+  duration_ms: 2.889132
+  type: 'test'
+  ...
+# Subtest: gộp nhật ký và thống kê, chống đếm trùng, lưu giữ sao lưu
+ok 8 - gộp nhật ký và thống kê, chống đếm trùng, lưu giữ sao lưu
+  ---
+  duration_ms: 29.279574
+  type: 'test'
+  ...
+# Subtest: Cấu hình chuẩn, alias theo driver, ưu tiên biến mới
+ok 9 - Cấu hình chuẩn, alias theo driver, ưu tiên biến mới
+  ---
+  duration_ms: 2.064321
+  type: 'test'
+  ...
+# Subtest: Chuyển đổi file giữ chú thích, multiline key, sao lưu, preview và idempotent
+ok 10 - Chuyển đổi file giữ chú thích, multiline key, sao lưu, preview và idempotent
+  ---
+  duration_ms: 12.380182
+  type: 'test'
+  ...
+# Subtest: Biến riêng từng provider không trộn khóa cũ; auto giữ cấu hình v1.6
+ok 11 - Biến riêng từng provider không trộn khóa cũ; auto giữ cấu hình v1.6
+  ---
+  duration_ms: 0.554224
+  type: 'test'
+  ...
+# Subtest: chỉ kiểm tra provider đang dùng, chặn cấu hình sai
+ok 12 - chỉ kiểm tra provider đang dùng, chặn cấu hình sai
+  ---
+  duration_ms: 1.420206
+  type: 'test'
+  ...
+# Subtest: Supabase adapter: REST giả lập, bytea, namespace, CAS và xung đột
+ok 13 - Supabase adapter: REST giả lập, bytea, namespace, CAS và xung đột
+  ---
+  duration_ms: 29.893591
+  type: 'test'
+  ...
+# Subtest: xuất nhập mã hóa offline, không phiên đăng nhập, không ghi đè
+ok 14 - xuất nhập mã hóa offline, không phiên đăng nhập, không ghi đè
+  ---
+  duration_ms: 40.039465
+  type: 'test'
+  ...
+# Subtest: dọn file cũ: preview, giữ file đã sửa, cách ly khi xác nhận, bảo vệ dữ liệu
+ok 15 - dọn file cũ: preview, giữ file đã sửa, cách ly khi xác nhận, bảo vệ dữ liệu
+  ---
+  duration_ms: 51.004018
+  type: 'test'
+  ...
+1..15
+# tests 15
 # suites 0
-# pass 3
+# pass 15
 # fail 0
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 939.161651
-
-Node syntax checks: PASS
-Biome / Next build: NOT RUN (npm registry DNS EAI_AGAIN)
+# duration_ms 1172.622263

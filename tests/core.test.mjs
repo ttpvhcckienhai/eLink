@@ -1,86 +1,14 @@
-import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { test } from "node:test";
-import * as s from "../lib/security.mjs";
-import * as svc from "../lib/service.mjs";
+import {test} from 'node:test';import assert from 'node:assert/strict';import {mkdtemp,rm} from 'node:fs/promises';import {tmpdir} from 'node:os';import {join} from 'node:path';import {randomBytes} from 'node:crypto';import * as s from '../lib/security.mjs';import * as svc from '../lib/service.mjs';
+process.env.DATA_KEY=randomBytes(32).toString('hex');process.env.INDEX_KEY=randomBytes(32).toString('hex');process.env.STORAGE_DRIVER='local';process.env.ALLOWED_DOMAINS='gov.vn,example.com';process.env.ADMIN_PASSWORD_HASH=s.hashPassword('test-password-123');delete process.env.ADMIN_TOTP_SECRET;
+test('crypto, password, domain and slug',()=>{const x=s.seal({a:1},'a');assert.deepEqual(s.unseal(x,'a'),{a:1});assert.throws(()=>s.unseal(x,'b'));assert(s.verifyPassword('test-password-123',process.env.ADMIN_PASSWORD_HASH));assert.throws(()=>s.validateUrl('https://gov.vn.evil.com'));assert.throws(()=>s.validateUrl('javascript:alert(1)'));assert(!s.validateSlug('admin'));});
+test('login, CRUD, roles, password, expiry, backup, logout',async()=>{const dir=await mkdtemp(join(tmpdir(),'elink-'));process.env.LOCAL_DATA_DIR=dir;try{await assert.rejects(svc.login({name:'admin',password:'bad'}));const token=await svc.login({name:'admin',password:'test-password-123'});const a=await svc.session(token);assert.equal(a.role,'admin');const b={slug:'test1',title:'Test',url:'https://example.com',category:'',access:'internal',active:true};await svc.saveLink(a,b);await assert.rejects(svc.saveLink(a,b));await assert.rejects(svc.resolve(b.slug,null));assert.equal(await svc.resolve(b.slug,a),'https://example.com/');await svc.saveLink(a,{...b,access:'protected',password:'protected-1234'},true);await assert.rejects(svc.resolve(b.slug,null,'wrong'));assert.equal(await svc.resolve(b.slug,null,'protected-1234'),'https://example.com/');await svc.saveUser(a,{name:'viewer1',role:'viewer',password:'viewer-pass-123'});const vt=await svc.login({name:'viewer1',password:'viewer-pass-123'});const v=await svc.session(vt);await assert.rejects(svc.saveLink(v,b));await svc.saveLink(a,{...b,expiresAt:'2020-01-01'},true);await assert.rejects(svc.resolve(b.slug,a));const backup=await svc.backup(a);assert.equal(backup.links,1);assert.equal((await svc.backups(a)).length,1);await svc.deleteLink(a,b.slug);assert.equal(await svc.getLink(b.slug),null);assert.equal((await svc.restore(a,backup.id)).restored,1);assert.equal((await svc.restore(a,backup.id)).skipped,1);await svc.logout(token);assert.equal(await svc.session(token),null);}finally{await rm(dir,{recursive:true,force:true});}});
 
-process.env.DATA_KEY = randomBytes(32).toString("hex");
-process.env.INDEX_KEY = randomBytes(32).toString("hex");
-process.env.STORAGE_DRIVER = "local";
-process.env.ALLOWED_DOMAINS = "gov.vn,example.com";
-process.env.ADMIN_PASSWORD_HASH = s.hashPassword("test-password-123");
-process.env.ADMIN_TOTP_SECRET = randomBytes(20).toString("hex");
-test("crypto, password, domain and slug", () => {
-  const x = s.seal({ a: 1 }, "a");
-  assert.deepEqual(s.unseal(x, "a"), { a: 1 });
-  assert.throws(() => s.unseal(x, "b"));
-  assert(s.verifyPassword("test-password-123", process.env.ADMIN_PASSWORD_HASH));
-  assert.throws(() => s.validateUrl("https://gov.vn.evil.com"));
-  assert.throws(() => s.validateUrl("javascript:alert(1)"));
-  assert(!s.validateSlug("admin"));
-});
-test("login, CRUD, roles, password, expiry, backup, logout", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "elink-"));
-  process.env.LOCAL_DATA_DIR = dir;
-  try {
-    await assert.rejects(svc.login({ name: "admin", password: "bad", code: "123456" }));
-    const token = await svc.login({
-      name: "admin",
-      password: "test-password-123",
-      code: s.totp(process.env.ADMIN_TOTP_SECRET),
-    });
-    const a = await svc.session(token);
-    assert.equal(a.role, "admin");
-    const b = {
-      slug: "test-link",
-      title: "Test",
-      url: "https://example.com",
-      category: "",
-      access: "internal",
-      active: true,
-    };
-    await svc.saveLink(a, b);
-    await assert.rejects(svc.saveLink(a, b));
-    await assert.rejects(svc.resolve(b.slug, null));
-    assert.equal(await svc.resolve(b.slug, a), "https://example.com/");
-    await svc.saveLink(a, { ...b, access: "protected", password: "protected-1234" }, true);
-    await assert.rejects(svc.resolve(b.slug, null, "wrong"));
-    assert.equal(await svc.resolve(b.slug, null, "protected-1234"), "https://example.com/");
-    await svc.saveUser(a, { name: "viewer1", role: "viewer", password: "viewer-pass-123" });
-    const vt = await svc.login({ name: "viewer1", password: "viewer-pass-123" });
-    const v = await svc.session(vt);
-    await assert.rejects(svc.saveLink(v, b));
-    await svc.saveLink(a, { ...b, expiresAt: "2020-01-01" }, true);
-    await assert.rejects(svc.resolve(b.slug, a));
-    const backup = await svc.backup(a);
-    assert.equal(backup.links, 1);
-    assert.equal((await svc.backups(a)).length, 1);
-    await svc.deleteLink(a, b.slug);
-    assert.equal(await svc.getLink(b.slug), null);
-    assert.equal((await svc.restore(a, backup.id)).restored, 1);
-    assert.equal((await svc.restore(a, backup.id)).skipped, 1);
-    await svc.logout(token);
-    assert.equal(await svc.session(token), null);
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-});
-
-test("wildcard HTTPS and strict allowlist regression", () => {
+ test("wildcard HTTPS and strict allowlist regression", () => {
   const previous = process.env.ALLOWED_DOMAINS;
   try {
     process.env.ALLOWED_DOMAINS = "*";
     assert.equal(s.validateUrl("https://nhatnam.id.vn"), "https://nhatnam.id.vn/");
-    for (const url of [
-      "http://example.com",
-      "javascript:alert(1)",
-      "https://a:b@example.com",
-      "https://example.com:8443",
-      "bad url",
-    ]) {
+    for (const url of ["http://example.com", "javascript:alert(1)", "https://a:b@example.com", "https://example.com:8443", "bad url"]) {
       assert.throws(() => s.validateUrl(url));
     }
     process.env.ALLOWED_DOMAINS = "gov.vn, example.com";
@@ -90,4 +18,25 @@ test("wildcard HTTPS and strict allowlist regression", () => {
   } finally {
     process.env.ALLOWED_DOMAINS = previous;
   }
+});
+
+test('thống kê chỉ ghi nhận chuyển hướng được phép, giới hạn theo quyền',async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'elink-stats-'));process.env.LOCAL_DATA_DIR=dir;process.env.ANALYTICS_SAMPLE_PERCENT='100';
+ try{const a={name:'admin',role:'admin'};const b={slug:'stat1',title:'Thống kê',url:'https://example.com',access:'internal',active:true};await svc.saveLink(a,b);await assert.rejects(svc.resolve(b.slug,null));await svc.resolve(b.slug,a);await svc.resolve(b.slug,a);const x=await svc.statistics(a);assert.equal(x.sampled,2);assert.equal(x.estimated,2);assert.equal(x.days.length,7);assert.equal(x.top[0].slug,b.slug);assert.equal((await svc.statistics({name:'other',role:'editor'})).sampled,0);process.env.ANALYTICS_SAMPLE_PERCENT='0';await svc.resolve(b.slug,a);assert.equal((await svc.statistics(a)).rate,0);process.env.ANALYTICS_SAMPLE_PERCENT='100';assert.equal((await svc.statistics(a)).sampled,2);await assert.rejects(svc.statistics(null));}finally{delete process.env.ANALYTICS_SAMPLE_PERCENT;await rm(dir,{recursive:true,force:true});}
+});
+
+ test('nén trước mã hóa, tương thích v1, bảo trì theo lô và phân quyền',async()=>{
+ const {createCipheriv}=await import('node:crypto');const {mkdir,writeFile,readFile}=await import('node:fs/promises');const db=await import('../lib/storage/index.mjs');const dir=await mkdtemp(join(tmpdir(),'elink-maint-'));process.env.LOCAL_DATA_DIR=dir;
+ try{const a={name:'admin',role:'admin'};const p='links/'+s.index('links:legacy-long-code')+'.enc';const val={slug:'legacy-long-code',title:'Dữ liệu '.repeat(20),url:'https://example.com/'+ 'a'.repeat(1000),access:'public',active:true,owner:'admin'};const iv=randomBytes(12);const cipher=createCipheriv('aes-256-gcm',Buffer.from(process.env.DATA_KEY,'hex'),iv);cipher.setAAD(Buffer.from(p));const bytes=Buffer.concat([cipher.update(JSON.stringify(val)),cipher.final()]);const legacy=JSON.stringify({v:1,iv:iv.toString('hex'),tag:cipher.getAuthTag().toString('hex'),data:bytes.toString('base64')});await mkdir(join(dir,'links'));await writeFile(join(dir,p),legacy);assert.deepEqual(await svc.getLink(val.slug),val);const packed=s.seal(val,p);assert.equal(s.storageVersion(packed),3);assert(packed.length<legacy.length);assert.deepEqual(s.unseal(packed,p),val);assert.throws(()=>s.unseal(packed,p+'x'));const tampered=Buffer.from(packed);tampered[4]^=1;assert.throws(()=>s.unseal(tampered,p));await assert.rejects(svc.maintenance({name:'viewer',role:'viewer'},{}));const preview=await svc.maintenance(a,{prefix:'links'});assert.equal(preview.compressed,1);assert.equal(await readFile(join(dir,p),'utf8'),legacy);const done=await svc.maintenance(a,{prefix:'links',apply:true});assert.equal(done.compressed,1);assert.equal(done.savedBytes,preview.savedBytes);assert.deepEqual(await svc.getLink(val.slug),val);assert.equal((await svc.maintenance(a,{prefix:'links',apply:true})).compressed,0);await svc.saveLink(a,val,true);assert.equal(await svc.resolve(val.slug,null),val.url);await db.write('sessions/abc.enc',{expires:Date.now()-1000});await db.write('sessions/def.enc',{expires:Date.now()+100000});assert.equal((await svc.maintenance(a,{prefix:'sessions',apply:true,cleanup:true})).removed,1);assert.equal(await db.read('sessions/abc.enc'),null);assert(await db.read('sessions/def.enc'));await db.write('visits/abc.enc',{day:'2020-01-01',slug:val.slug,rate:100});assert.equal((await svc.maintenance(a,{prefix:'visits',apply:true,cleanup:true})).removed,1);assert.equal(await db.read('visits/abc.enc'),null);
+ }finally{await rm(dir,{recursive:true,force:true});}
+ });
+ test('mã ngắn 4-6 ký tự, tổng quan và chống trùng',async()=>{const dir=await mkdtemp(join(tmpdir(),'elink-slug-'));process.env.LOCAL_DATA_DIR=dir;try{const a={name:'admin',role:'admin'},b={title:'Test',url:'https://example.com',access:'public'};for(const slug of ['abc','abcdefg','ab-c','ADMIN','admin'])await assert.rejects(svc.saveLink(a,{...b,slug}));for(const slug of ['abcd','abcdef'])assert.equal((await svc.saveLink(a,{...b,slug})).slug,slug);await assert.rejects(svc.saveLink(a,{...b,slug:'abcd'}));const x=await svc.saveLink(a,b);assert.match(x.slug,/^[a-z0-9]{5}$/);const overview=await svc.overview(a);assert.equal(overview.links.length,3);assert.equal(overview.statistics.rate,0);await assert.rejects(svc.overview(null));}finally{await rm(dir,{recursive:true,force:true});}});
+
+test('v3 nhị phân, đọc v2, kiểm tra xác thực và dung lượng',async()=>{
+ const {createCipheriv}=await import('node:crypto');const {gzipSync}=await import('node:zlib');const p='links/abc.enc';const v={title:'Dữ liệu kiểm thử'.repeat(50)};const iv=randomBytes(12),c=createCipheriv('aes-256-gcm',Buffer.from(process.env.DATA_KEY,'hex'),iv);c.setAAD(Buffer.from('v2:'+p));const data=Buffer.concat([c.update(gzipSync(Buffer.from(JSON.stringify(v)))),c.final()]);const old=JSON.stringify({v:2,iv:iv.toString('hex'),tag:c.getAuthTag().toString('hex'),data:data.toString('base64')});const packed=s.seal(v,p);assert.deepEqual(s.unseal(old,p),v);assert.deepEqual(s.unseal(packed,p),v);assert(packed.length<Buffer.byteLength(old));const broken=Buffer.from(packed);broken[broken.length-1]^=1;assert.throws(()=>s.unseal(broken,p));console.log('V2 bytes:',Buffer.byteLength(old),'V3 bytes:',packed.length);
+});
+test('gộp nhật ký và thống kê, chống đếm trùng, lưu giữ sao lưu',async()=>{
+ const db=await import('../lib/storage/index.mjs'),{eventEntries,compact,retention}=await import('../lib/compaction.mjs');const dir=await mkdtemp(join(tmpdir(),'elink-pack-'));process.env.LOCAL_DATA_DIR=dir;
+ try{const day=new Date(Date.now()+7*3600000).toISOString().slice(0,10),v={slug:'test1',day,rate:100};for(const id of ['aa','bb','cc'])await db.write('visits/'+id+'.enc',v,true);assert.equal((await compact('visits')).packed,3);assert.equal((await db.scan('visits')).length,3);assert.equal((await compact('visits',true)).removed,3);assert.equal((await eventEntries('visits')).length,3);await db.write('visits/aa.enc',v,true);assert.equal((await eventEntries('visits')).length,3);assert.equal((await db.scan('visitpacks')).length,1);for(const id of ['aa','bb'])await db.write('audit/'+id+'.enc',{at:new Date().toISOString(),action:'login',actor:'admin'},true);await compact('audit',true);assert.equal((await svc.logs({role:'admin'})).length,2);await db.write('visits/dd.enc',{...v,day:'2020-01-01'},true);for(let i=0;i<3;i++)await db.write('backups/'+i+'.enc',{at:`2026-01-0${i+1}T00:00:00Z`},true);assert.equal((await retention({keepBackups:1})).candidates,3);assert.equal((await retention({keepBackups:1,apply:true})).removed,3);assert.equal((await db.scan('backups')).length,1);assert.equal((await eventEntries('visits')).length,3);assert.equal((await eventEntries('audit')).length,2);
+ }finally{await rm(dir,{recursive:true,force:true});}
 });
