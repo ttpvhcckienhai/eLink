@@ -1,4 +1,4 @@
-# eLink 1.0 - Quản lý liên kết nội bộ
+# eLink 1.1 - Quản lý liên kết nội bộ
 
 Next.js 16, React 19, Node.js 22, Vercel Functions và Private Blob. Không cần database riêng. Giao diện tiếng Việt, emerald, responsive. Mã nguồn JavaScript ES modules.
 
@@ -50,3 +50,21 @@ Truy cập http://localhost:3000/admin. Lệnh setup tạo `.env.local` một l�
 - https://vercel.com/docs/vercel-blob/private-storage
 - https://vercel.com/docs/vercel-firewall
 - https://vercel.com/docs/environment-variables
+
+## Cập nhật 1.1 - Biome và tên miền
+
+Giữ nguyên DATA_KEY, INDEX_KEY, thông tin admin và Blob hiện có khi nâng cấp. Đặt `ALLOWED_DOMAINS=*` trên Vercel để cho phép mọi HTTPS URL hợp lệ (không có username/password hoặc cổng tùy chỉnh). Cấu hình whitelist cũ vẫn hoạt động. Nếu biến không được khai báo, mặc định vẫn là gov.vn. HTTPS không đảm bảo đích đáng tin cậy; chỉ cấp quyền tạo link cho người có thẩm quyền.
+
+Biome 2.3.10 được pin chính xác, dùng recommended lint rules, organize imports, 2 spaces, double quotes, semicolon, LF, line width 100. VS Code dùng extension Biome.
+
+```powershell
+npm install
+npm run check:fix
+npm run check
+npm test
+npm run build
+```
+
+Các script: `lint` kiểm tra lint; `format` định dạng và ghi file; `format:check` kiểm tra định dạng; `check` kiểm tra tổng hợp; `check:fix` áp dụng sửa an toàn; `ci` kiểm tra không ghi file; `verify` chạy CI + test + build. Không dùng --unsafe tự động.
+
+Do môi trường bàn giao không truy cập được npm Registry, chưa chạy được Biome thật hoặc sinh package-lock.json. Mã nguồn kế thừa chưa được xác nhận sạch lint/format; hãy chạy check:fix, sửa các chẩn đoán còn lại rồi commit package-lock.json sinh ra bởi npm install. Không cấu hình chặn build production bằng Biome khi chưa xử lý hết các chẩn đoán.
